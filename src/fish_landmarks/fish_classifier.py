@@ -4,9 +4,9 @@ The multi-fish selector proposes far more head hypotheses than there are fish
 (fragments, body boxes, duplicates).  This module scores every proposal with a
 small CNN over a 24x24 grayscale crop plus the dark/blue ``Otsu`` masks and a
 30-D handcrafted geometry vector.  The model is trained only on the ``train``
-split (see ``experiments/multifish/train_candidate_classifier.py``); the
-checkpoint at ``weights/fish_candidate_clf.pt`` stores the state dict and the
-geometry standardisation.
+split (see :mod:`fish_landmarks.training.candidate`); the checkpoint at
+``weights/fish_candidate_clf.pt`` stores the state dict and the geometry
+standardisation.
 
 The score is a raw logit.  :class:`CandidateClassifier` exposes it as a
 probability via ``sigmoid`` for the CLI's ``--min-fish-score`` filter.

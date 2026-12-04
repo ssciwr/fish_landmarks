@@ -1,7 +1,7 @@
 """HRNet-W32 heatmap model matching the shipped inference checkpoints.
 
 The shipped checkpoints (``weights/heatmap_fish_w32/{sagittal,frontal}.pt``)
-were trained by ``experiments/heatmap_oracle/train.py`` as a timm HRNet
+are produced by :mod:`fish_landmarks.training.heatmap` as a timm HRNet
 backbone (``features_only=True``) plus a small heatmap decoder fusing the
 stride-4 and stride-2 features.  This module reproduces that architecture
 exactly and loads the checkpoint ``state_dict`` strictly.

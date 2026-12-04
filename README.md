@@ -232,6 +232,69 @@ pool 50 + second-pass landmarks (**96.25 %** recall, **8.21 µm** median). The
 full 332-frame holdout measurement is in
 `.scratch/fish-landmark-detection/experiments/multifish/report.md`.
 
+## Training the shipped models
+
+The training recipes are in `fish_landmarks.training` and not not
+CLI subcommands. They reproduce the two checkpoints the predictor consumes:
+the view-specific HRNet-W32 heatmap models and the fish/debris proposal
+classifier. Both fit on the `train` split only; the holdout is never read by
+training.
+
+Training expects the canonical dataset manifests in one directory:
+`frames.csv` (image metadata), `split.csv` (fish-grouped train/holdout split)
+and `landmarks.csv` (long-format usable landmarks). Pass it with
+`--manifest-dir DIR`; relative `source_lif` paths are resolved from
+`--data-root` (default: the repository root). The training scripts create a
+crop cache under `--cache-dir` (default `data/cache/heatmap_oracle`).
+
+### Heatmap models
+
+This is the shipped recipe: 384 px oracle crop, 20 % margin, Gaussian targets
+(σ=2, stride 2), AP-10K HRNet-W32 backbone initialisation, MSE loss, AdamW +
+cosine, bf16 autocast, and a whole-fish validation carve-out of the train split.
+The model is saved as `sagittal.pt` / `frontal.pt` in `--out`.
+
+```bash
+# sagittal, 9 landmarks
+python -m fish_landmarks.training.heatmap --view s \
+    --manifest-dir data/manifests \
+    --pretrained weights/hrnet_w32-36af842e.pth \
+    --epochs 120 --loss mse --coord-weight 0 --drop-bad \
+    --out weights/heatmap_fish_w32
+
+# frontal, 14 landmarks
+python -m fish_landmarks.training.heatmap --view f \
+    --manifest-dir data/manifests \
+    --pretrained weights/hrnet_w32-36af842e.pth \
+    --epochs 150 --loss mse --coord-weight 0 --drop-bad \
+    --out weights/heatmap_fish_w32
+```
+
+`--label-audit PATH` can supply the mirror-repair/bad-label audit; when omitted,
+`<manifest-dir>/label_audit.csv` is used if present. The canonical split
+already excludes bad labels and bakes the mirror repair into `landmarks.csv`,
+so training also works without that file. `--epochs` defaults to the shipped
+120/150 schedule per view. Use `--epochs 1 --no-val` for a quick smoke run; a
+full run took ~10 min (sagittal) / ~14 min (frontal) on an RTX 4090.
+
+### Fish/debris candidate classifier
+
+This reproduces `weights/fish_candidate_clf.pt` exactly with the defaults:
+350 train frames from 12 train fish for fitting, 150 train frames from three
+other train fish for fish-grouped validation, 4 epochs, seed 0. Proposals come
+from `fish_landmarks.selector.generate_proposals`; positives have IoU ≥ 0.5
+against the GT landmark box.
+
+```bash
+python -m fish_landmarks.training.candidate \
+    --manifest-dir data/manifests \
+    --out weights/fish_candidate_clf.pt
+```
+
+Both scripts print their validation metrics and write a metadata sidecar
+(`train_meta.json` / `fish_candidate_clf_train_meta.json`) next to the
+checkpoint.
+
 ## Validation
 
 ### Multi-fish holdout (332 frames, 3,958 landmarks)
@@ -299,6 +362,12 @@ src/fish_landmarks/
   heatmaps.py   crop affine, normalisation, DARK sub-pixel decode
   selector.py   multi-fish dense proposals + NMS + legacy target-box selector
   fish_classifier.py  train-only fish/debris candidate CNN
+  training/     reproducible heatmap + candidate-classifier training
+    common.py     manifest loading, oracle-crop cache, augmentation
+    heatmap.py    HRNet-W32 heatmap recipe (sagittal/frontal)
+    candidate.py  fish/debris proposal classifier recipe
+    losses.py     Gaussian targets, MSE/BCE heatmap loss
+    pretrained.py HRNet backbone warm-start
   pipeline.py   reusable Predictor core (single/batched predicts, stage-1 fish)
   ambiguity.py  fish ranking + train-calibrated ambiguity risk
   review.py     stage-1 loading, selections I/O, export, stdlib web review app
