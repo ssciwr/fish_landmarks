@@ -21,26 +21,32 @@ The shipped operating point is the ticket-30/34/36/38 crop pipeline:
 
 ## Install
 
-The project uses `uv`; no Docker.
+Download/clone this repository, install the package with `uv` or `pip`
 
 ```bash
 uv sync
+
 # or install the package in editable mode into an existing env:
-uv pip install -e .
+pip install -e .
 ```
 
 [Download the trained weights](https://heibox.uni-heidelberg.de/d/620359634e2a40e6be3e/)
 and put them in `weights/heatmap_fish_w32`.
 
-The console entry point is `fish-landmarks` (declared in `pyproject.toml`).
+The console entry point is `fish-landmarks`.
 The trained checkpoints must exist at `weights/heatmap_fish_w32/sagittal.pt`,
 `weights/heatmap_fish_w32/frontal.pt`, and the multi-fish candidate ranker at
-`weights/fish_candidate_clf.pt` (the defaults). A missing checkpoint is an
-explicit non-zero error. `--target-box` does not need the candidate ranker.
+`weights/fish_candidate_clf.pt` (the defaults).
 
 ## Commands
 
 Predict one `.lif` file:
+
+```bash
+fish-landmarks predict data/Images/Batch1/58-2.lif --out out/
+```
+
+Restrict the prediction to a box:
 
 ```bash
 fish-landmarks predict data/Images/Batch1/58-2.lif \
@@ -52,13 +58,6 @@ Predict a directory of `.lif` files (one CSV per file):
 
 ```bash
 fish-landmarks predict data/Images/Batch1 --out out/
-```
-
-Predict the unlabelled test frame set (view is inferred per frame from the
-frame name):
-
-```bash
-fish-landmarks predict data/Test_dataset/1190501_firsthalf.lif --out out/
 ```
 
 ### Two-stage review workflow
@@ -80,8 +79,7 @@ fish-landmarks export out/
 #    writes out/export/<stem>.csv and out/export/export_summary.json
 ```
 
-`review` uses Python's stdlib `http.server` plus one HTML page; the only
-non-stdlib dependency is PIL for the overlay JPEG. It works locally or through
+`review` works locally or through
 SSH port-forwarding. The page shows the full frame with numbered fish boxes and
 the selected fish's predicted landmarks. Top-1 is pre-selected.
 
@@ -108,7 +106,7 @@ auto-accepted. Non-ambiguous frames are filled in as `auto` when `review`
 starts, so a session can resume. Frames with no detected fish are always
 queued as exclude candidates.
 
-`export` is intentionally conservative. It keeps only the selected fish. A
+`export` keeps only the selected fish. A
 reviewed exclusion is skipped, a no-fish frame is skipped, and a non-ambiguous
 frame is included as `selection_status=auto`. An **ambiguous frame with no
 review decision is skipped, not silently auto-included**; `export` warns and
@@ -123,25 +121,6 @@ top-1/top-2 boxes. The calibrated thresholds live in
 them. The calibrated default targets roughly a 10 % review queue. The
 diagnostic holdout capture and the limits of that target are in the review
 report (`.scratch/fish-landmark-detection/experiments/review_gui/report.md`).
-
-Reproduce the smoke test used during implementation:
-
-```bash
-export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-
-# 9 landmarks x 95 sagittal frames -> 855 rows
-fish-landmarks predict data/Images/Batch1/58-2.lif --view s \
-    --out /tmp/cli-smoke --target-box 75.5,391.5,363.5,562.5
-
-# automatic target-fish selection
-fish-landmarks predict data/Images/Batch1/58-2.lif --view s \
-    --out /tmp/cli-auto
-
-# two-file directory, then the same command again to see the overwrite refusal
-fish-landmarks predict /path/to/lif-dir --out /tmp/cli-dir
-fish-landmarks predict /path/to/lif-dir --out /tmp/cli-dir   # exits 2
-fish-landmarks predict /path/to/lif-dir --out /tmp/cli-dir --overwrite
-```
 
 ## Output
 
@@ -281,8 +260,8 @@ PCK 0.2946; sagittal recall **92.75 %**, matched median **16.48 µm**, p95
 **14.30 µm**; the 14 misses have a frame-median of 458.7 µm and account for 14
 of the 18 wrong-animal frames.
 
-**Verdict: recall passes (95.78 % ≥ 95 %), but the canonical matched median
-15.155 µm misses the 15 µm bar by 0.155 µm. Not promoted.** The limiter is the
+**recall passes (95.78 % ≥ 95 %), but the median
+15.155 µm misses the 15 µm bar by 0.155 µm.** The limiter is the
 sagittal view (92.75 % recall / 16.48 µm) and the residual target-fish identity
 on 14 frames; the candidate oracle (98.49 %) shows proposal generation is not
 the bottleneck. The extra boxes are mostly other real fish in the well, not
@@ -328,25 +307,3 @@ src/fish_landmarks/
   cli.py        argparse `predict`, `review`, `export` commands
   __init__.py   main() -> cli
 ```
-
-## Caveats
-
-- The revised acceptance bar is **median ≤ 15 µm** (ticket 35); 10 µm is below
-  this pipeline's practical ceiling and is not silently relaxed. The multi-fish
-  path reaches 15.155 µm (0.155 µm over the bar) and is **not promoted**; the
-  target-box path remains the accurate single-fish mode.
-- In a multi-fish well, most retained boxes are other real fish, not debris.
-  The GT-specific box precision (10.1 %) is therefore not a debris rate; use
-  `--max-fish`/`--min-fish-score` to trade recall for output size.
-- The review flag is a **triage aid**, not a guarantee. On the diagnostic
-  holdout, a ~12 % queue captures about a third of all top-1 errors and two
-  thirds of *reviewable* identity errors (a different detected fish is a
-  correct pick); the rest have no separable signal or no better fish. Use
-  `review --all` when a run needs near-complete top-1 coverage.
-- `review`/`export` expect stage-1 `--coord-frame pixels` (the default). The
-  selection file is keyed by `frame_key`; moving stage-1 CSVs to another
-  directory is fine, but moving the raw `.lif` files requires keeping their
-  relative paths or editing `source_lif`.
-- Reference modes (`fixed|nearest|user`) and Docker are out of scope for v1.
-- All three channels are used by default; single-channel/subset overrides are
-  supported for metadata/fallback work.
