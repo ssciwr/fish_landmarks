@@ -1,0 +1,45 @@
+{
+ "margin_low": 0.03010455833333323,
+ "confidence_low": 0.39021001428571434,
+ "fish_score_low": 0.0001,
+ "prior_low": 0.7999911941081359,
+ "side_low": 0.8977172985640829,
+ "side_high": 1.1094890123686456,
+ "aspect_low": 0.5231188921326327,
+ "duplicate_iou": 0.5,
+ "duplicate_center_frac": 0.19406304646370268,
+ "weights": {
+  "margin": 1.0,
+  "confidence": 1.0,
+  "fish_score": 0.0,
+  "prior": 1.0,
+  "shape": 0.5,
+  "duplicate": 0.5
+ },
+ "threshold": 0.14052326555526484,
+ "calibration": {
+  "train_dir": "/home/kriedmiller/projects/fish_landmarks/.scratch/fish-landmark-detection/experiments/review_gui/stage1_train",
+  "train_frames": 355,
+  "train_top1_errors": 21,
+  "train_reviewable_errors": 10,
+  "target_review_rate": 0.1,
+  "train_review_rate": 0.07887323943661972,
+  "train_top1_error_capture": 0.3333333333333333,
+  "train_reviewable_error_capture": 0.4,
+  "capture_target": 0.95,
+  "capture_operating": {
+   "threshold": 0.0,
+   "rate": 1.0,
+   "capture": 1.0
+  },
+  "signal_quantile": 0.05,
+  "weights_name": "all_signals",
+  "cv_reviewable_capture": 0.41666666666666663,
+  "cv_top1_capture": 0.35714285714285715,
+  "cv_review_rate": 0.09001614645371307,
+  "selected_rule": "fish-grouped train CV: max mean reviewable-error capture at the target review rate",
+  "note": "Thresholds fitted on the train split only; holdout was not used."
+ },
+ "combined_score": "0.85*mean landmark confidence + 0.15*fish_score (train-calibrated ranking weight)",
+ "version": 2
+}

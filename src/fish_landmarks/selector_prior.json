@@ -1,0 +1,38 @@
+{
+  "description": "Train-only target-fish prior for the auto selector. GT landmark bbox centres and sizes from split.csv split==train; no holdout frames are used.",
+  "source": ".scratch/fish-landmark-detection/data/{split.csv,landmarks.csv}",
+  "views": {
+    "s": {
+      "n": 579,
+      "left": {
+        "n": 502,
+        "mean": [237.92404386686127, 481.2082587903077],
+        "std": [67.1774938768709, 108.63878299198225]
+      },
+      "right": {
+        "n": 77,
+        "mean": [1291.5520547825001, 474.6359501513019],
+        "std": [85.00844034186981, 127.67325785364318]
+      },
+      "side_median": 304.0,
+      "side_p5": 268.0,
+      "side_p95": 350.0
+    },
+    "f": {
+      "n": 704,
+      "left": {
+        "n": 606,
+        "mean": [275.53834638266426, 512.2613197637615],
+        "std": [148.86394964284747, 119.93315844176212]
+      },
+      "right": {
+        "n": 98,
+        "mean": [1211.817332719301, 502.6598821218603],
+        "std": [188.81544905819743, 135.19757984361976]
+      },
+      "side_median": 293.0,
+      "side_p5": 254.0,
+      "side_p95": 392.0
+    }
+  }
+}
