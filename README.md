@@ -8,10 +8,7 @@ The CLI detects **every plausible fish** in a frame and predicts the fixed
 ImageNet HRNet-W32 heatmap model. It writes one CSV per input `.lif`, with one
 row group per fish.
 
-The shipped operating point is the ticket-30/34/36/38 crop pipeline:
-
-- ImageNet-initialised HRNet-W32 (`timm`), Gaussian heatmap targets (σ=2,
-  stride 2), DARK sub-pixel decoding.
+- ImageNet-initialised HRNet-W32 (`timm`), Gaussian heatmap targets.
 - Crop: candidate fish bbox + 20 % margin, square, resized to 384×384.
 - Multi-fish detection: dark/blue Otsu masks at several morphology scales,
   dense head-box proposals, and a train-only fish/debris CNN ranker.
