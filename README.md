@@ -3,9 +3,9 @@
 ![fish landmark review](fish_landmark_review.jpg)
 
 Reference-free fish landmark prediction for Leica `.lif` microscopy frames.
-The CLI detects **every plausible fish** in a frame, predicts the fixed
+The CLI detects **every plausible fish** in a frame and predicts the fixed
 **9 sagittal / 14 frontal** landmark set for each one with a pretrained
-ImageNet HRNet-W32 heatmap model, and writes one CSV per input `.lif` with one
+ImageNet HRNet-W32 heatmap model. It writes one CSV per input `.lif`, with one
 row group per fish.
 
 The shipped operating point is the ticket-30/34/36/38 crop pipeline:
@@ -28,6 +28,9 @@ uv sync
 # or install the package in editable mode into an existing env:
 uv pip install -e .
 ```
+
+[Download the trained weights](https://heibox.uni-heidelberg.de/d/620359634e2a40e6be3e/)
+and put them in `weights/heatmap_fish_w32`.
 
 The console entry point is `fish-landmarks` (declared in `pyproject.toml`).
 The trained checkpoints must exist at `weights/heatmap_fish_w32/sagittal.pt`,
@@ -105,7 +108,7 @@ auto-accepted. Non-ambiguous frames are filled in as `auto` when `review`
 starts, so a session can resume. Frames with no detected fish are always
 queued as exclude candidates.
 
-`export` is intentionally conservative: it keeps only the selected fish. A
+`export` is intentionally conservative. It keeps only the selected fish. A
 reviewed exclusion is skipped, a no-fish frame is skipped, and a non-ambiguous
 frame is included as `selection_status=auto`. An **ambiguous frame with no
 review decision is skipped, not silently auto-included**; `export` warns and
