@@ -1,0 +1,70 @@
+# Real same-fish / same-view pairs for LightGlue fine-tuning (ticket 08).
+#
+# Each pair is two 512x512 fish crops from the train split with a homography
+# estimated from the exact ordered landmark correspondences.  Run from the
+# repository root with glue-factory on PYTHONPATH:
+#
+#   PYTHONPATH=third_party/glue-factory \
+#     .venv/bin/python -m gluefactory.train fish_lg_pairs \
+#       --conf experiments/lightglue_finetune/configs/fish_pairs.yaml \
+#       model.matcher.weights=$PWD/weights/disk_lightglue.pth
+
+data:
+    name: experiments.lightglue_finetune.pairs_dataset
+    data_dir: .scratch/fish-landmark-detection/data
+    crop_root: .scratch/fish-landmark-detection/experiments/lightglue_finetune/homography_data/images
+    crop_px: 512
+    pairs_per_frame: 6
+    cross_stage_per_frame: 2
+    max_pairs: 4000
+    val_fraction: 0.1
+    seed: 0
+    train_batch_size: 8
+    val_batch_size: 4
+    batch_size: 8
+    num_workers: 4
+    prefetch_factor: 2
+    shuffle_training: true
+    photometric:
+        p: 0.75
+model:
+    name: two_view_pipeline
+    extractor:
+        name: extractors.disk_kornia
+        max_num_keypoints: 1024
+        force_num_keypoints: true
+        detection_threshold: 0.0
+        nms_window_size: 5
+        chunk: 4
+        trainable: false
+    ground_truth:
+        name: matchers.homography_matcher
+        th_positive: 3
+        th_negative: 3
+    matcher:
+        name: matchers.lightglue
+        input_dim: 128
+        descriptor_dim: 256
+        n_layers: 9
+        num_heads: 4
+        flash: false
+        depth_confidence: -1
+        width_confidence: -1
+        filter_threshold: 0.1
+        checkpointed: true
+        weights: ???
+train:
+    seed: 0
+    epochs: 8
+    optimizer: adam
+    lr: 1e-4
+    lr_schedule:
+        type: exp
+        start: 5
+        exp_div_10: 10
+        on_epoch: true
+    log_every_iter: 50
+    eval_every_iter: 1000
+    save_every_iter: 1000
+    keep_last_checkpoints: 3
+    best_key: loss/total

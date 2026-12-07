@@ -1,0 +1,81 @@
+# Fine-tune DISK + LightGlue on fish-centred crops with synthetic homographies.
+#
+# Images are 512x512 LIF crops exported by
+# `experiments/lightglue_finetune/export_crops.py` from the train split only.
+# Run from the repository root:
+#
+#   PYTHONPATH=third_party/glue-factory \
+#     .venv/bin/python -m gluefactory.train fish_lg \
+#       --conf experiments/lightglue_finetune/configs/fish_homography.yaml \
+#       data.data_dir=/abs/path/to/homography_data \
+#       model.matcher.weights=/abs/path/to/weights/disk_lightglue.pth
+
+data:
+    name: homographies
+    data_dir: ???  # set via the CLI; directory with images/ and train.txt
+    image_dir: images/
+    image_list: train.txt
+    train_size: 1219
+    val_size: 64
+    train_batch_size: 8
+    val_batch_size: 4
+    batch_size: 8
+    num_workers: 4
+    prefetch_factor: 2
+    grayscale: false
+    triplet: false
+    right_only: false
+    reseed: false
+    homography:
+        difficulty: 0.7
+        translation: 0.5
+        max_angle: 30
+        n_angles: 10
+        patch_shape: [512, 512]
+        min_convexity: 0.05
+    photometric:
+        name: lg
+        p: 0.75
+    load_features:
+        do: false
+model:
+    name: two_view_pipeline
+    extractor:
+        name: extractors.disk_kornia
+        max_num_keypoints: 1024
+        force_num_keypoints: true
+        detection_threshold: 0.0
+        nms_window_size: 5
+        chunk: 4
+        trainable: false
+    ground_truth:
+        name: matchers.homography_matcher
+        th_positive: 3
+        th_negative: 3
+    matcher:
+        name: matchers.lightglue
+        input_dim: 128
+        descriptor_dim: 256
+        n_layers: 9
+        num_heads: 4
+        flash: false
+        depth_confidence: -1
+        width_confidence: -1
+        filter_threshold: 0.1
+        checkpointed: true
+        weights: ???
+train:
+    seed: 0
+    epochs: 12
+    optimizer: adam
+    lr: 1e-4
+    lr_schedule:
+        type: exp
+        start: 8
+        exp_div_10: 10
+        on_epoch: true
+    log_every_iter: 25
+    eval_every_iter: 1000
+    save_every_iter: 1000
+    keep_last_checkpoints: 3
+    best_key: loss/total
