@@ -24,6 +24,7 @@ from .heatmaps import crop_from_box
 from .loader import load_frame_planes
 from .pipeline import Predictor, default_checkpoint, predict_frame_multifish
 from .selector import TargetFishNotFound
+from .training.cli import add_train_parser, cmd_train
 
 __all__ = ["main", "build_parser"]
 
@@ -121,6 +122,138 @@ def build_parser() -> argparse.ArgumentParser:
                    help="replace existing export CSVs")
     e.add_argument("--strict", action="store_true",
                    help="fail if an ambiguous frame has no review decision")
+
+    d = sub.add_parser(
+        "dataset",
+        help="build and inspect the training dataset directory",
+        description=(
+            "Manage the incremental dataset directory. Adding stores LIF/CSV "
+            "references and metadata only; no image copies are written."
+        ),
+    )
+    dsub = d.add_subparsers(dest="dataset_command", required=True)
+    da = dsub.add_parser(
+        "add",
+        help="add one landmark CSV + LIF pair to a dataset directory",
+        description=(
+            "Record every LIF frame, match CSV labels by exact then normalized "
+            "frame name, run the structural checks immediately and update the "
+            "whole-fish train/validation split."
+        ),
+    )
+    da.add_argument("--data", required=True, metavar="DIR",
+                    help="dataset directory (created if it does not exist)")
+    da.add_argument("--lif", required=True, metavar="FILE.lif",
+                    help="reference LIF file (never copied)")
+    da.add_argument("--csv", required=True, metavar="FILE.csv",
+                    help="long-format landmark CSV (Label,x,y; never copied)")
+    da.add_argument("--val-fraction", required=True, type=float, metavar="F",
+                    help="requested validation frame fraction (0.0 .. 1.0)")
+    da.add_argument("--split-by", choices=["fish", "frame"], default="fish",
+                    help="whole-fish groups (default) or per-frame override")
+    da.add_argument("--seed", type=int, default=0,
+                    help="deterministic split seed (default: 0)")
+    da.add_argument("--view", choices=["f", "s"], default=None,
+                    help="declare the CSV label view; labelled frames that "
+                         "conflict are recorded as view_mismatch (unlabelled "
+                         "frames of the other view stay unlabelled)")
+    da.add_argument("--replace-labels", action="store_true",
+                    help="allow a different CSV to replace labels already "
+                         "recorded for a frame")
+    da.add_argument("--review", action="store_true",
+                    help="open the local review app after a successful add")
+    da.add_argument("--show-excluded", action="store_true",
+                    help="with --review, append auto-excluded frames at the "
+                         "end of the review queue")
+    ds = dsub.add_parser(
+        "show",
+        help="print dataset frame/landmark/split/rejection counts",
+        description="Print a human-readable summary of a dataset directory.",
+    )
+    ds.add_argument("--data", required=True, metavar="DIR",
+                    help="dataset directory")
+    ds.add_argument("--flags", action="store_true",
+                    help="append flag counts by code/source and reviewable "
+                         "frame keys")
+    dx = dsub.add_parser(
+        "exclude",
+        help="persistently exclude frames from training and selection",
+        description=(
+            "Record a persistent exclusion for one or more frames. Resolves "
+            "canonical frame keys, stable frame ids and unique "
+            "<lif-stem>#<index:04d> aliases. Frames, landmark rows and the "
+            "recorded split are left untouched."
+        ),
+    )
+    dx.add_argument("--data", required=True, metavar="DIR",
+                    help="dataset directory")
+    dx.add_argument("keys", nargs="+", metavar="KEY",
+                    help="canonical frame key, stable frame id or unique "
+                         "<lif-stem>#<index:04d> alias")
+    dx.add_argument("--reason", required=True, metavar="TEXT",
+                    help="why the frame(s) are excluded")
+    dx.add_argument("--source", default="manual", metavar="NAME",
+                    help="provenance source recorded for the exclusion "
+                         "(default: manual)")
+    dx.add_argument("--force", action="store_true",
+                    help="allow a manual exclusion to override an existing "
+                         "automatic structural exclusion; records an override "
+                         "event")
+    dn = dsub.add_parser(
+        "include",
+        help="restore frames excluded from training and selection",
+        description=(
+            "Deactivate persistent exclusions so the frames become trainable "
+            "again. Automatically applied structural exclusions require "
+            "--force; a forced include is logged as an explicit override."
+        ),
+    )
+    dn.add_argument("--data", required=True, metavar="DIR",
+                    help="dataset directory")
+    dn.add_argument("keys", nargs="+", metavar="KEY",
+                    help="canonical frame key, stable frame id or unique "
+                         "<lif-stem>#<index:04d> alias")
+    dn.add_argument("--force", action="store_true",
+                    help="include frames that were excluded automatically "
+                         "(structural failures); records a forced include")
+    dn.add_argument("--source", default="manual", metavar="NAME",
+                    help="provenance source recorded for the include "
+                         "(default: manual)")
+    dr = dsub.add_parser(
+        "review",
+        help="review flagged frames in a local web app",
+        description=(
+            "Serve a local stdlib web app over unchecked frames that need "
+            "review. Frame-level actions (checked, exclude/include, mirror "
+            "axis flags) are persisted immediately in review.csv."
+        ),
+    )
+    dr.add_argument("--data", required=True, metavar="DIR",
+                    help="dataset directory")
+    dr.add_argument("--host", default="127.0.0.1",
+                    help="bind host (default 127.0.0.1)")
+    dr.add_argument("--port", type=int, default=8000,
+                    help="bind port (default 8000; 0 picks a free port)")
+    dr.add_argument("--no-browser", action="store_true",
+                    help="do not open a browser window")
+    dr.add_argument("--show-excluded", action="store_true",
+                    help="append auto-excluded frames at the end of the queue")
+    drp = dsub.add_parser(
+        "repair",
+        help="apply review-marked vertical and/or horizontal mirror repairs",
+        description=(
+            "Apply every pending mirror flag from review.csv: vertical flags "
+            "flip x -> W - x, horizontal flags flip y -> H - y. The applied "
+            "axes are marked on the landmark rows and review state so running "
+            "repair again is a no-op. Splits and exclusions are untouched."
+        ),
+    )
+    drp.add_argument("--data", required=True, metavar="DIR",
+                     help="dataset directory")
+    drp.add_argument("--frames", nargs="+", metavar="KEY", default=None,
+                     help="repair only these frame keys/ids/unique aliases; "
+                          "omit to repair every frame with pending mirror flags")
+    add_train_parser(sub)
     return parser
 
 
@@ -528,6 +661,282 @@ def cmd_export(args) -> int:
     return 1 if summary.get("strict_failed") else 0
 
 
+def cmd_dataset_add(args) -> int:
+    from .dataset import DatasetError, DatasetStore, add_source
+    from .dataset.add import DatasetConflictError
+
+    try:
+        store = DatasetStore.open(args.data, create=True)
+    except DatasetError as exc:
+        _error(str(exc))
+        return 2
+    try:
+        result = add_source(
+            store,
+            args.lif,
+            args.csv,
+            view=args.view,
+            val_fraction=args.val_fraction,
+            split_by=args.split_by,
+            seed=args.seed,
+            replace_labels=args.replace_labels,
+        )
+    except DatasetConflictError as exc:
+        _error(str(exc))
+        return 1
+    except (DatasetError, OSError) as exc:
+        _error(str(exc))
+        return 1
+    except ValueError as exc:
+        _error(str(exc))
+        return 2
+
+    for warning in result.warnings:
+        _warn(warning)
+    total_split = sum(result.split_counts.values())
+    split_text = ", ".join(
+        f"{name} {count} "
+        f"({100.0 * count / total_split:.1f}%)"
+        if total_split else f"{name} {count}"
+        for name, count in sorted(result.split_counts.items())
+    )
+    print(
+        f"dataset add: {store.path} "
+        f"(source_id={result.source_id}, view={result.view or 'unknown'})"
+    )
+    print(
+        f"frames: {result.n_frames} ({result.n_new_frames} new, "
+        f"{result.n_labelled_frames} labelled)"
+    )
+    print(
+        f"landmarks: {result.n_landmarks} added; "
+        f"{result.n_unmatched} unmatched label(s); "
+        f"{result.n_duplicate} duplicate-label frame(s)"
+    )
+    print("status: " + (" ".join(
+        f"{name}={count}" for name, count in sorted(result.status_counts.items())
+    ) or "(none)"))
+    print(
+        f"split frames: {split_text or '(none)'} "
+        f"(requested validation fraction={result.val_fraction:.3f}, "
+        f"split by {result.split_by})"
+    )
+    print(f"auto exclusions: {result.n_automatic_exclusions}")
+    flags_text = " ".join(
+        f"{code}={count}"
+        for code, count in sorted(result.flag_counts.items())
+    )
+    print(
+        f"qc findings: {result.n_flags}"
+        + (f" ({flags_text})" if flags_text else "")
+    )
+    mirror_text = " ".join(
+        f"{code}={count}"
+        for code, count in sorted(result.mirror_flag_counts.items())
+    )
+    print(
+        f"mirror/registration findings: {result.n_mirror_flags}"
+        + (f" ({mirror_text})" if mirror_text else "")
+    )
+    if getattr(args, "review", False):
+        from .dataset import review as dataset_review
+
+        return dataset_review.run_dataset_review(
+            store.path,
+            host="127.0.0.1",
+            port=0,
+            open_browser=True,
+            show_excluded=bool(getattr(args, "show_excluded", False)),
+        )
+    return 0
+
+
+def cmd_dataset_show(args) -> int:
+    from .dataset import DatasetError, DatasetStore, format_summary
+    from .dataset.show import format_flags
+
+    try:
+        store = DatasetStore.open(args.data)
+    except DatasetError as exc:
+        _error(str(exc))
+        return 2
+    print(format_summary(store))
+    if getattr(args, "flags", False):
+        print(format_flags(store))
+    return 0
+
+
+def cmd_dataset_exclude(args) -> int:
+    from .dataset import DatasetError, DatasetStore, exclude_frames
+    from .dataset.store import KeyResolutionError
+
+    try:
+        store = DatasetStore.open(args.data)
+    except DatasetError as exc:
+        _error(str(exc))
+        return 2
+    try:
+        result = exclude_frames(
+            store,
+            args.keys,
+            args.reason,
+            source=args.source,
+            force=args.force,
+        )
+    except KeyResolutionError as exc:
+        _error(str(exc))
+        return 2
+    except ValueError as exc:
+        _error(str(exc))
+        return 2
+    except (DatasetError, OSError) as exc:
+        _error(str(exc))
+        return 1
+
+    updated = len(result.changed) - len(result.newly)
+    print(
+        f"dataset exclude: {store.path} "
+        f"({len(result.changed)} frame(s) excluded: "
+        f"{len(result.newly)} new, {updated} updated)"
+    )
+    print(f"reason: {args.reason} (source={args.source})")
+    return 0
+
+
+def cmd_dataset_include(args) -> int:
+    from .dataset import (
+        DatasetError,
+        DatasetStore,
+        IncludeRefusedError,
+        include_frames,
+    )
+    from .dataset.store import KeyResolutionError
+
+    try:
+        store = DatasetStore.open(args.data)
+    except DatasetError as exc:
+        _error(str(exc))
+        return 2
+    try:
+        result = include_frames(
+            store, args.keys, force=args.force, source=args.source
+        )
+    except IncludeRefusedError as exc:
+        _error(str(exc))
+        _warn(
+            "the dataset was not changed; re-run with --force to override "
+            "the automatic exclusion"
+        )
+        return 1
+    except KeyResolutionError as exc:
+        _error(str(exc))
+        return 2
+    except ValueError as exc:
+        _error(str(exc))
+        return 2
+    except (DatasetError, OSError) as exc:
+        _error(str(exc))
+        return 1
+
+    for warning in result.warnings:
+        _warn(warning)
+    print(
+        f"dataset include: {store.path} "
+        f"({len(result.changed)} frame(s) included, "
+        f"{len(result.unchanged)} already active)"
+    )
+    return 0
+
+
+def cmd_dataset_review(args) -> int:
+    from .dataset import DatasetError
+    from .dataset import review as dataset_review
+
+    try:
+        return dataset_review.run_dataset_review(
+            args.data,
+            host=args.host,
+            port=args.port,
+            open_browser=not args.no_browser,
+            show_excluded=bool(getattr(args, "show_excluded", False)),
+        )
+    except DatasetError as exc:
+        _error(str(exc))
+        return 2
+    except (OSError, ValueError) as exc:
+        _error(str(exc))
+        return 2
+
+
+def cmd_dataset_repair(args) -> int:
+    from .dataset import DatasetError, DatasetStore, repair_mirror
+    from .dataset.repair import RepairError
+    from .dataset.store import KeyResolutionError
+
+    try:
+        store = DatasetStore.open(args.data)
+    except DatasetError as exc:
+        _error(str(exc))
+        return 2
+
+    try:
+        result = repair_mirror(store, args.frames)
+    except KeyResolutionError as exc:
+        _error(str(exc))
+        return 2
+    except RepairError as exc:
+        _error(str(exc))
+        return 1
+    except DatasetError as exc:
+        _error(str(exc))
+        return 1
+    except (OSError, ValueError) as exc:
+        _error(str(exc))
+        return 1
+
+    for warning in result.warnings:
+        _warn(warning)
+    if not result.changed:
+        print(
+            f"dataset repair: {store.path} no pending mirror flags "
+            f"({len(result.already_applied)} already applied, "
+            f"{len(result.unchanged)} unchanged)"
+        )
+        return 0
+
+    print(f"dataset repair: {store.path}")
+    print(
+        f"mirrored: {len(result.repaired)} frame(s), "
+        f"{result.n_landmarks} landmark(s)"
+    )
+    for key in result.repaired:
+        axes = ", ".join(result.axes_applied.get(key, []))
+        print(f"  {key}: {axes}")
+    if result.already_applied:
+        print(
+            "already applied: "
+            + ", ".join(result.already_applied)
+        )
+    return 0
+
+
+def cmd_dataset(args) -> int:
+    if args.dataset_command == "add":
+        return cmd_dataset_add(args)
+    if args.dataset_command == "show":
+        return cmd_dataset_show(args)
+    if args.dataset_command == "exclude":
+        return cmd_dataset_exclude(args)
+    if args.dataset_command == "include":
+        return cmd_dataset_include(args)
+    if args.dataset_command == "review":
+        return cmd_dataset_review(args)
+    if args.dataset_command == "repair":
+        return cmd_dataset_repair(args)
+    _error(f"unknown dataset command {args.dataset_command!r}")
+    return 2
+
+
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -537,5 +946,9 @@ def main(argv=None) -> int:
         return cmd_review(args)
     if args.command == "export":
         return cmd_export(args)
+    if args.command == "dataset":
+        return cmd_dataset(args)
+    if args.command == "train":
+        return cmd_train(args)
     parser.error(f"unknown command {args.command!r}")
     return 2
