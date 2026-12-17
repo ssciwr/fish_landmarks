@@ -539,6 +539,7 @@ Important flags:
 | `--cache-dir DIR` | crop cache (default `data/cache/heatmap_oracle`, env `FISH_LANDMARK_CACHE`) |
 | `--crop-size`, `--margin` | crop geometry (default 384 px, 20 % margin) |
 | `--checkpoint NAME` | checkpoint filename inside `--out` |
+| `--aug full\|light` | heatmap training augmentation preset (default `full`); `full` uses full-circle rotation `uniform(-180°, 180°)`, scale `0.88–1.14`, translation `±8 %`; `light` uses rotation `±6°`, scale `0.94–1.06`, translation `±3 %` |
 | `--fit-fish`, `--val-fish` | classifier overrides for reproducing the shipped split |
 | `--label-audit PATH`, `--drop-bad` | legacy audit handling (also honoured in dataset mode for an explicit audit) |
 
@@ -647,6 +648,15 @@ python -m fish_landmarks.training.heatmap --view f \
     --epochs 150 --loss mse --coord-weight 0 --drop-bad \
     --out weights/heatmap_fish_w32
 ```
+
+The checkpoints currently shipped in `weights/` were trained with the older
+`--aug full` preset that rotated only `±12°`. The current `--aug full` preset
+uses full-circle rotation (`uniform(-180°, 180°)`), so the recipes above
+reproduce the current training code rather than the exact previously shipped
+weights; reproducing those old checkpoints requires the earlier `±12°`
+implementation (the commit before full-circle rotation was introduced).
+`--aug light` is unchanged. Both `fish-landmarks train` and the legacy module
+entry point use the same `--aug` presets.
 
 `--label-audit PATH` supplies an explicit mirror-repair/bad-label audit; when
 omitted, `<manifest-dir>/label_audit.csv` is used if present. The canonical

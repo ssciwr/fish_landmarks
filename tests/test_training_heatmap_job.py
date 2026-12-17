@@ -198,6 +198,7 @@ class HeatmapJobTest(unittest.TestCase):
         self.assertEqual(config["n_train"], 2)
         self.assertEqual(config["n_val"], 2)
         self.assertEqual(config["validation_mode"], "split")
+        self.assertEqual(config["aug"], "light")
         self.assertTrue(config["cache_fingerprint"])
 
         with open(out / "train_meta.json", encoding="utf-8") as fh:
@@ -205,6 +206,7 @@ class HeatmapJobTest(unittest.TestCase):
         self.assertEqual(meta["status"], "completed")
         self.assertEqual(meta["n_train"], 2)
         self.assertEqual(meta["n_val"], 2)
+        self.assertEqual(meta["aug"], "light")
         self.assertEqual(len(meta["history"]), 1)
         self.assertEqual(meta["history"][0]["epoch"], 1)
         self.assertIsNotNone(meta["best_val_median_px"])
@@ -219,6 +221,7 @@ class HeatmapJobTest(unittest.TestCase):
         self.assertEqual(loaded["meta"]["stride"], 2)
         self.assertEqual(loaded["meta"]["crop_size"], 64)
         self.assertEqual(loaded["meta"]["margin"], 0.2)
+        self.assertEqual(loaded["meta"]["aug"], "light")
         self.assertIn("sigma", loaded["meta"])
 
         predictor = Predictor(str(checkpoint), device="cpu")

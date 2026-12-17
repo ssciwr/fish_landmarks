@@ -287,7 +287,8 @@ class CropDataset:
             tx = rng.uniform(-0.03, 0.03) * width
             ty = rng.uniform(-0.03, 0.03) * height
         else:
-            angle = rng.uniform(-12.0, 12.0)
+            # Full preset: full-circle in-plane rotation.
+            angle = rng.uniform(-180.0, 180.0)
             scale = rng.uniform(0.88, 1.14)
             tx = rng.uniform(-0.08, 0.08) * width
             ty = rng.uniform(-0.08, 0.08) * height
