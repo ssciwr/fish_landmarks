@@ -10,6 +10,8 @@ The predictor finds **every plausible fish** in a frame and predicts the fixed
 **9 sagittal / 14 frontal** landmark set for each one. It writes one CSV per
 input `.lif`, with one row group per fish.
 
+**Experimental code and models** only suitable for specific data. Code AI generated, models verified manually.
+
 ## Contents
 
 - [Overview](#overview)
@@ -17,7 +19,7 @@ input `.lif`, with one row group per fish.
 - [Quick start](#quick-start)
 - [Predict](#predict)
 - [Review and export](#review-and-export)
-- [Dataset workflow](#dataset-workflow)
+- [Dataset workflow](#training-dataset-workflow)
 - [Train](#train)
 - [Reproducing the shipped models](#reproducing-the-shipped-models)
 - [Validation](#validation)
