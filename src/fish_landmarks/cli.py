@@ -423,7 +423,16 @@ def _predict_file(path: str, args, out_dir: str, predictors: dict,
             return [], [f"{path}: {exc}"], []
 
     pool = 50 if args.max_fish <= 0 else max(50, args.max_fish)
-    for frame in frames:
+    t_file = time.perf_counter()
+    for index, frame in enumerate(frames, 1):
+        elapsed = time.perf_counter() - t_file
+        completed = index - 1
+        rate = elapsed / completed if completed else 0.0
+        print(
+            f"{os.path.basename(path)}: frame {index}/{len(frames)} "
+            f"{frame.name} ({elapsed:.1f}s elapsed, {rate:.2f}s/frame)",
+            file=sys.stderr,
+        )
         view = frame.view or args.view
         if (
             frame.scale_x is None
