@@ -60,7 +60,10 @@ Model details:
    - `weights/heatmap_fish_w32/sagittal.pt`
    - `weights/heatmap_fish_w32/frontal.pt`
    - `weights/fish_candidate_clf.pt` (multi-fish candidate ranker)
-
+  
+   For **head-only images** use [these fine tuned models](https://heibox.uni-heidelberg.de/d/77ac030708cb49df8d48/).  
+   Select the models during prediction with `--model-dir` and the classifier model for heads with `--candidate-model weights/fish_candidate_clf_head.pt`.
+     
 ## Quick start
 
 ```bash
@@ -69,6 +72,15 @@ fish-landmarks predict data/Images/Batch1/58-2.lif --out out/   # predict
 fish-landmarks review out/                                      # resolve ambiguous frames
 fish-landmarks export out/                                      # one fish per frame
 ```
+
+## Training quick start
+
+* Create dataset with `fish-landmarks dataset add --lif <lif> --csv <csv> --view [s/f] --val-fraction 0.1 --data my_dataset`
+* Review dataset and mark images for repair `fish-landmarks dataset review --data my_dataset`
+* Repair dataset (applies mirror marks) `fish-landmarks dataset repair --data my_dataset`
+* Run training/finetuning `fish-landmarks train --data my_dataset --model heatmap --view s
+    --finetune weights/heatmap_fish_w32/sagittal.pt --epochs 100
+    --out runs/heatmap_s_finetune`
 
 ## Predict
 
@@ -272,9 +284,9 @@ report (`.scratch/fish-landmark-detection/experiments/review_gui/report.md`).
 | `--thresholds PATH` / `--selections PATH` | as for `review` |
 
 
-## Dataset workflow
+## Training Dataset workflow
 
-A dataset directory is the single source of truth for preprocessing and
+A dataset directory used for preprocessing and
 training. `dataset add` stores **references and metadata only**: the LIF and
 CSV paths (plus their hashes), frame and landmark rows, split assignments,
 exclusions, diagnostic findings, per-frame review state and mirror markers. No
